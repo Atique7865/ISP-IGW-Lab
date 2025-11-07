@@ -1,0 +1,149 @@
+একদম পারফেক্ট প্রশ্ন, Atique! ✅
+তুমি এখন তোমার **ISP Router**-এর সব redistribution সেটআপ শেষ করেছো (RIP, OSPF, EIGRP) —
+এখন তুমি চাও **ISP Router কে IGW (Internet Gateway Router)**-এর সাথে connect করতে **default route** ব্যবহার করে।
+
+এটাই আসলে real-world ISP setup এর শেষ ধাপ —
+👉 "Customer networks (RIP, OSPF, EIGRP)" → ISP Router → IGW Router (Internet)।
+
+চলো সহজভাবে দেখি, কনফিগারেশনসহ 👇
+
+---
+
+## 🌐 Network Topology Concept
+
+```
+ [Org1-RIP]    [Org2-OSPF]    [Org3-EIGRP]
+       \           |              /
+        \          |             /
+         \         |            /
+          \        |           /
+            ----[ ISP Router ]----
+                     |
+                     |  (Default Route)
+                     |
+                 [ IGW Router ]
+                     |
+                 Internet 🌍
+```
+
+---
+
+## 🎯 Goal
+
+* ISP Router থেকে IGW Router এর দিকে **Default Route** পাঠানো
+* এবং প্রয়োজন হলে IGW Router থেকে **return traffic (static route)** পাঠানো যাতে reply কাজ করে
+
+---
+
+## ⚙️ Step-by-Step Configuration
+
+### ✅ On **ISP Router**
+
+#### **Step 1:** Define default route toward IGW
+
+```bash
+configure terminal
+ip route 0.0.0.0 0.0.0.0 <next-hop-IP>
+end
+```
+
+🧠 **Explanation (Bangla):**
+
+* `0.0.0.0 0.0.0.0` মানে “সব destination” — অর্থাৎ default route।
+* `<next-hop-IP>` হবে IGW Router এর interface IP (যেটা ISP Router এর সাথে directly connected)।
+
+**উদাহরণ:**
+ধরা যাক ISP Router → IGW Router connection হচ্ছে `192.168.100.0/30` নেটওয়ার্কে,
+ISP Router এর interface `192.168.100.1`, IGW এর interface `192.168.100.2`।
+
+তাহলে:
+
+```bash
+ip route 0.0.0.0 0.0.0.0 192.168.100.2
+```
+
+---
+
+#### **Step 2 (Optional):** Default route কে advertise করা অন্যান্য প্রোটোকলে (যেমন OSPF, EIGRP, RIP)
+
+যাতে তিনটা organization (RIP, OSPF, EIGRP) জানে যে Internet এর দিকে path আছে।
+
+**👉 OSPF:**
+
+```bash
+router ospf 1
+ default-information originate
+```
+
+**👉 EIGRP:**
+
+```bash
+router eigrp 100
+ redistribute static
+```
+
+**👉 RIP:**
+
+```bash
+router rip
+ redistribute static
+```
+
+🧠 **Explanation (Bangla):**
+
+* `default-information originate` → OSPF কে বলে “আমার static default route advertise করো।”
+* `redistribute static` → RIP বা EIGRP এ static route (যেমন default route) পাঠায়।
+
+---
+
+### ✅ On **IGW Router**
+
+#### **Step 1:** Static route back toward ISP networks
+
+(যাতে return traffic যায় customer দিকের নেটওয়ার্কে)
+
+```bash
+configure terminal
+ip route 10.0.0.0 255.0.0.0 192.168.100.1
+ip route 20.0.0.0 255.255.255.0 192.168.100.1
+ip route 30.0.0.0 255.255.255.0 192.168.100.1
+end
+```
+
+🧠 **Explanation:**
+এইভাবে IGW জানবে যে 10.x (RIP), 20.x (OSPF), 30.x (EIGRP) নেটওয়ার্কগুলো ISP Router এর পেছনে আছে।
+
+---
+
+## 🧠 Verification Commands
+
+### On ISP Router:
+
+```bash
+show ip route static
+show ip route
+ping 8.8.8.8
+```
+
+### On IGW Router:
+
+```bash
+show ip route
+ping 10.0.0.1
+```
+
+---
+
+## ✅ Summary
+
+| Router     | Command                                  | Purpose                              |
+| ---------- | ---------------------------------------- | ------------------------------------ |
+| ISP Router | `ip route 0.0.0.0 0.0.0.0 192.168.100.2` | Default route to IGW                 |
+| ISP Router | `default-information originate`          | Advertise default route to OSPF      |
+| ISP Router | `redistribute static`                    | Advertise default route to RIP/EIGRP |
+| IGW Router | `ip route <internal-nets> 192.168.100.1` | Return route back to ISP             |
+
+---
+
+তুমি চাও কি আমি এখন এর একটা **Cisco Packet Tracer topology + ISP & IGW router configuration file** তৈরি করে দিই,
+যেখানে তুমি দেখতে পারবে default route propagation বাস্তবে কাজ করছে (ping test সহ)?
