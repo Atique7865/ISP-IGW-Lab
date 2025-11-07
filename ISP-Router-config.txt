@@ -1,0 +1,24 @@
+! ISP Router Configuration
+ip route 0.0.0.0 0.0.0.0 192.168.100.2
+router rip
+ version 2
+ redistribute ospf 1
+ redistribute eigrp 100
+ default-metric 2
+exit
+router ospf 1
+ network 20.0.0.0 0.0.0.255 area 0
+ redistribute rip subnets
+ redistribute eigrp 100 subnets
+exit
+router eigrp 100
+ default-metric 10000 100 255 1 1500
+ redistribute rip
+ redistribute ospf 1
+exit
+router ospf 1
+ default-information originate
+router eigrp 100
+ redistribute static
+router rip
+ redistribute static
